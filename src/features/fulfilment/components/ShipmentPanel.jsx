@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getErrorMessage } from '../../../shared/api/client'
 import { Alert } from '../../../shared/components/Alert'
-import { cancelShipment, checkShipment, createShipment, fetchShipmentLabel, fetchShipments, requestPickup } from '../api'
+import { cancelShipment, checkShipment, createShipment, fetchShipmentLabel, fetchShipments, refreshShipmentTracking, requestPickup } from '../api'
 import { Btn, Card, Pill, branchLabel, formatDate } from './ui'
 
 const inputClass =
@@ -14,6 +14,29 @@ const SHIPMENT_STATUS = {
   needs_check: { label: 'Needs check', tone: 'danger' },
   failed: { label: 'Not booked', tone: 'muted' },
   cancelled: { label: 'Cancelled', tone: 'muted' },
+}
+
+const TRACKING_STATUS = {
+  booked: { label: 'Booked', tone: 'muted' },
+  in_transit: { label: 'In transit', tone: 'success' },
+  out_for_delivery: { label: 'Out for delivery', tone: 'success' },
+  delivered: { label: 'Delivered', tone: 'success' },
+  rto: { label: 'RTO', tone: 'danger' },
+  undelivered: { label: 'Delivery attempted', tone: 'warn' },
+}
+
+function formatWhen(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
 }
 
 const toInt = (v) => {
@@ -85,7 +108,7 @@ function CreateDialog({ invoiceId, onClose, onDone }) {
       error={formError || (mutation.isError ? getErrorMessage(mutation.error) : '')}
     >
       <p className="mt-1 text-sm text-ink-muted">
-        Books one box for this invoice with Delhivery. The order stays as it is; mark it shipped once the parcel leaves.
+        Books one box for this invoice with Delhivery. The order is marked shipped when Delhivery reports a pickup scan.
       </p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="block text-sm">
@@ -171,8 +194,11 @@ function ShipmentRow({ s, onChanged }) {
   const check = useMutation({ mutationFn: () => checkShipment(s.id), ...opts })
   const cancel = useMutation({ mutationFn: () => cancelShipment(s.id), ...opts })
   const label = useMutation({ mutationFn: () => fetchShipmentLabel(s.id), onError: opts.onError, onMutate: opts.onMutate })
+  const refresh = useMutation({ mutationFn: () => refreshShipmentTracking(s.id), ...opts })
   const status = SHIPMENT_STATUS[s.status] ?? { label: s.status, tone: 'muted' }
-  const busy = check.isPending || cancel.isPending || label.isPending
+  const tracking = s.tracking_status ? (TRACKING_STATUS[s.tracking_status] ?? { label: s.tracking_status, tone: 'muted' }) : null
+  const canCancel = s.status === 'created' && (s.tracking_status ?? 'booked') === 'booked'
+  const busy = check.isPending || cancel.isPending || label.isPending || refresh.isPending
 
   async function openLabel() {
     const tab = window.open('', '_blank')
@@ -190,6 +216,7 @@ function ShipmentRow({ s, onChanged }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Pill tone={status.tone}>{status.label}</Pill>
+          {tracking && s.status === 'created' ? <Pill tone={tracking.tone}>{tracking.label}</Pill> : null}
           <span className="font-semibold text-ink">{s.waybill ? `AWB ${s.waybill}` : s.reference}</span>
           <span className="text-ink-muted">
             · {s.payment_mode === 'COD' ? `COD ${rupees(s.cod_amount)}` : 'Prepaid'} · <span className="capitalize">{s.mode}</span> ·{' '}
@@ -198,18 +225,23 @@ function ShipmentRow({ s, onChanged }) {
           </span>
         </div>
         <div className="flex flex-wrap gap-2">
-          {s.status === 'created' ? (
+          {s.status === 'created' && s.waybill ? (
             <>
+              <Btn variant="outline" onClick={() => refresh.mutate()} disabled={busy}>
+                {refresh.isPending ? 'Refreshing…' : 'Refresh tracking'}
+              </Btn>
               <Btn variant="outline" onClick={openLabel} disabled={busy}>
                 {label.isPending ? 'Fetching…' : 'Label'}
               </Btn>
-              <Btn
-                variant="danger"
-                disabled={busy}
-                onClick={() => window.confirm(`Cancel AWB ${s.waybill} with Delhivery?`) && cancel.mutate()}
-              >
-                {cancel.isPending ? 'Cancelling…' : 'Cancel'}
-              </Btn>
+              {canCancel ? (
+                <Btn
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => window.confirm(`Cancel AWB ${s.waybill} with Delhivery?`) && cancel.mutate()}
+                >
+                  {cancel.isPending ? 'Cancelling…' : 'Cancel'}
+                </Btn>
+              ) : null}
             </>
           ) : null}
           {s.status === 'pending' || s.status === 'needs_check' ? (
@@ -223,7 +255,32 @@ function ShipmentRow({ s, onChanged }) {
         {s.created_by ?? 'Admin'} · {formatDate(s.created_at)}
         {s.cancelled_at ? ` · cancelled by ${s.cancelled_by ?? 'admin'} ${formatDate(s.cancelled_at)}` : ''}
         {s.error ? ` · ${s.error}` : ''}
+        {s.location ? ` · ${s.location}` : ''}
+        {s.expected_delivery_date ? ` · expected ${s.expected_delivery_date}` : ''}
+        {s.last_checked_at ? ` · last checked ${formatWhen(s.last_checked_at)}` : ''}
+        {s.tracking_stale ? ' · polling stopped (no scan in 30 days)' : ''}
+        {s.tracking_error ? ` · ${s.tracking_error}` : ''}
+        {s.tracking_url ? (
+          <>
+            {' · '}
+            <a href={s.tracking_url} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline">
+              Track on Delhivery
+            </a>
+          </>
+        ) : null}
       </p>
+      {Array.isArray(s.events) && s.events.length > 0 ? (
+        <ol className="mt-2 space-y-1 border-l border-border pl-3">
+          {s.events.map((event, i) => (
+            <li key={`${event.scanned_at ?? ''}-${event.scan}-${i}`} className="text-xs text-ink-muted">
+              <span className="font-medium text-ink">{event.scan || event.scan_type}</span>
+              {event.location ? ` · ${event.location}` : ''}
+              {event.scanned_at ? ` · ${formatWhen(event.scanned_at)}` : ''}
+              {event.instructions ? ` · ${event.instructions}` : ''}
+            </li>
+          ))}
+        </ol>
+      ) : null}
       {s.status === 'needs_check' ? (
         <p className="mt-1 text-xs text-red-700">Delhivery didn&apos;t answer clearly. Check before booking again.</p>
       ) : null}

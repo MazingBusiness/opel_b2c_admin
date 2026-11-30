@@ -334,11 +334,55 @@ export function OrderDetailPage() {
                       ) : null}
                     </p>
                     <p className="text-xs text-ink-muted">{step.at || '—'}</p>
+                    {step.note ? <p className="text-xs text-ink-muted">{step.note}</p> : null}
                   </div>
                 </li>
               ))}
             </ol>
           </Section>
+
+          {(order.shipments ?? []).length > 0 ? (
+            <Section title="Shipments" description="Tracking comes from Delhivery. Refresh a shipment from its invoice page.">
+              <ul className="space-y-3">
+                {order.shipments.map((shipment) => (
+                  <li key={shipment.waybill || shipment.id} className="text-sm">
+                    <p className="font-medium text-ink">
+                      AWB {shipment.waybill}
+                      {shipment.tracking_status ? ` · ${shipment.tracking_status.replaceAll('_', ' ')}` : ''}
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      {shipment.location ? `${shipment.location} · ` : ''}
+                      {shipment.expected_delivery_date ? `expected ${shipment.expected_delivery_date} · ` : ''}
+                      {shipment.last_checked_at
+                        ? `last checked ${new Date(shipment.last_checked_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+                        : 'not yet checked'}
+                      {shipment.tracking_url ? (
+                        <>
+                          {' · '}
+                          <a href={shipment.tracking_url} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline">
+                            Delhivery
+                          </a>
+                        </>
+                      ) : null}
+                    </p>
+                    {(shipment.events ?? []).length > 0 ? (
+                      <ol className="mt-2 space-y-1 border-l border-border pl-3">
+                        {shipment.events.map((event, i) => (
+                          <li key={`${event.scanned_at ?? ''}-${event.scan}-${i}`} className="text-xs text-ink-muted">
+                            <span className="font-medium text-ink">{event.scan || event.scan_type}</span>
+                            {event.location ? ` · ${event.location}` : ''}
+                            {event.scanned_at
+                              ? ` · ${new Date(event.scanned_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+                              : ''}
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
 
           <Section title="Payment notes" description="Admin-only. Not shown to shoppers.">
             <textarea

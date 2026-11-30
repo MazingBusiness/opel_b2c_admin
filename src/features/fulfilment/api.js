@@ -87,3 +87,8 @@ export async function requestPickup(body) {
   const { data } = await apiClient.post(`${BASE}/pickup-requests`, body)
   return data.data
 }
+export async function refreshShipmentTracking(id) {
+  const { data } = await apiClient.post(`${BASE}/shipments/${id}/refresh-tracking`)
+  return data.data
+}
+

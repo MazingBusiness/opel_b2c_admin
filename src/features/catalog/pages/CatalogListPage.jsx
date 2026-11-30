@@ -143,6 +143,7 @@ export function CatalogListPage() {
               <option value="">All</option>
               <option value="overridden">Has overrides</option>
               <option value="hidden">Hidden by admin</option>
+              {entity === 'products' ? <option value="no_image">No image</option> : null}
             </select>
           </label>
           <label className="relative block w-full sm:w-72">

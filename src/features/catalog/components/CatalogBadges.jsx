@@ -24,6 +24,9 @@ export function VisibilityPill({ row }) {
   if (row.hidden_by_parent || row.hidden_by_category) {
     return <Pill tone="warn" title="Hidden because a parent category or group is hidden">Hidden via parent</Pill>
   }
+  if (row.missing_image) {
+    return <Pill tone="warn" title="Hidden on the storefront until a product image is added">No image</Pill>
+  }
   if (!row.public) return <Pill tone="muted" title="Inactive / unpublished in B2B">Off in B2B</Pill>
   return <Pill tone="success">Visible</Pill>
 }
