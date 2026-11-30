@@ -55,6 +55,7 @@ export function ApprovalPanel({ number }) {
     queryClient.setQueryData(queryKey, data)
     queryClient.invalidateQueries({ queryKey: ['admin-order', number] })
     queryClient.invalidateQueries({ queryKey: ['admin-orders'] })
+    queryClient.invalidateQueries({ queryKey: ['admin-order-shipping-quotes', number] })
     setDraft({})
     setCancelDraft({})
     setConfirmCancel(false)

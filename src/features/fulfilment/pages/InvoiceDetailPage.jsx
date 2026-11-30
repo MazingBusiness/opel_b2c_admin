@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getErrorMessage } from '../../../shared/api/client'
 import { Alert } from '../../../shared/components/Alert'
 import { fetchInvoice } from '../api'
+import { ShipmentPanel } from '../components/ShipmentPanel'
 import { Btn, Card, Field, PageHeader, formatDate } from '../components/ui'
 import { InvoiceLines } from './ChallansPage'
 
@@ -64,6 +65,9 @@ export function InvoiceDetailPage() {
             ))}
           </ul>
         </Card>
+      </div>
+      <div className="print:hidden">
+        <ShipmentPanel invoiceId={inv.id} branch={inv.branch} />
       </div>
       <Card title="Lines">
         <InvoiceLines data={inv} />

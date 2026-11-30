@@ -61,3 +61,29 @@ export async function createInvoice(challanIds) {
   const { data } = await apiClient.post(`${BASE}/invoices`, { challan_ids: challanIds })
   return data.invoice
 }
+
+// ---- Delhivery shipments (one parcel per invoice) ---------------------------
+export async function fetchShipments(invoiceId) {
+  const { data } = await apiClient.get(`${BASE}/invoices/${invoiceId}/shipments`)
+  return data
+}
+export async function createShipment({ invoiceId, ...box }) {
+  const { data } = await apiClient.post(`${BASE}/invoices/${invoiceId}/shipments`, box)
+  return data.data
+}
+export async function checkShipment(id) {
+  const { data } = await apiClient.post(`${BASE}/shipments/${id}/check`)
+  return data.data
+}
+export async function cancelShipment(id) {
+  const { data } = await apiClient.post(`${BASE}/shipments/${id}/cancel`)
+  return data.data
+}
+export async function fetchShipmentLabel(id) {
+  const { data } = await apiClient.get(`${BASE}/shipments/${id}/label`)
+  return data.data.url
+}
+export async function requestPickup(body) {
+  const { data } = await apiClient.post(`${BASE}/pickup-requests`, body)
+  return data.data
+}

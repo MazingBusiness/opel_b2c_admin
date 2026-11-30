@@ -3,12 +3,14 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { HiOutlineArrowLeft } from 'react-icons/hi'
 import {
+  checkOrderServiceability,
   fetchOrder,
   markCodCollected,
   updateOrderFulfilment,
   updatePaymentNotes,
 } from '../api/api'
 import { ApprovalPanel } from '../components/ApprovalPanel'
+import { ShippingCostPanel } from '../components/ShippingCostPanel'
 import { FulfilmentBadge, PaymentMethodBadge, PaymentStatusBadge } from '../components/OrderBadges'
 import {
   formatDateTime,
@@ -108,6 +110,18 @@ export function OrderDetailPage() {
     onError: () => setConfirmCod(false),
   })
 
+  const serviceabilityMutation = useMutation({
+    mutationFn: () => checkOrderServiceability(number),
+    onSuccess: (data) => {
+      cacheOrder(data)
+      if (data.serviceability?.status === 'unknown') {
+        setFlash('Delhivery is still unreachable. Try again in a few minutes.')
+      } else if (data.order.serviceability_status === 'serviceable') {
+        setFlash(`Delhivery delivers to ${data.order.shipping_address.pincode}.`)
+      }
+    },
+  })
+
   const notesMutation = useMutation({
     mutationFn: () => {
       const trimmed = notesValue.trim()
@@ -122,7 +136,11 @@ export function OrderDetailPage() {
 
   const notFound = query.isError && query.error?.response?.status === 404
   const actionError =
-    fulfilmentMutation.error || codMutation.error || notesMutation.error || null
+    fulfilmentMutation.error ||
+    codMutation.error ||
+    notesMutation.error ||
+    serviceabilityMutation.error ||
+    null
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -228,6 +246,16 @@ export function OrderDetailPage() {
               <br />
               {formatPhone(order.shipping_address.phone)}
             </p>
+            <ServiceabilityNotice
+              status={order.serviceability_status}
+              pincode={order.shipping_address.pincode}
+              busy={serviceabilityMutation.isPending}
+              onCheck={
+                order.serviceability_status === 'unknown' && order.status === 'processing' && !order.approval_status
+                  ? () => serviceabilityMutation.mutate()
+                  : null
+              }
+            />
           </Section>
 
           <Section title="Items" description={`${order.items.length} line ${order.items.length === 1 ? 'item' : 'items'}`}>
@@ -280,6 +308,12 @@ export function OrderDetailPage() {
           </Section>
 
           <ApprovalPanel number={order.number} />
+
+          <ShippingCostPanel
+            number={order.number}
+            paymentMethod={order.payment_method}
+            pincode={order.shipping_address.pincode}
+          />
 
           <Section title="Timeline" description="Packed is a step under processing — not a separate order status.">
             <ol className="space-y-3">
@@ -359,6 +393,49 @@ export function OrderDetailPage() {
           </ConfirmDialog>
         </>
       ) : null}
+    </div>
+  )
+}
+
+const SERVICEABILITY_NOTICES = {
+  unknown: {
+    tone: 'border-amber-300 bg-amber-50 text-amber-800',
+    text: (pin) => `Delhivery could not be reached when this order was placed. Check that pincode ${pin} is serviceable before approving.`,
+  },
+  not_serviceable: {
+    tone: 'border-red-300 bg-red-50 text-red-800',
+    text: (pin) => `Delhivery does not deliver to pincode ${pin}.`,
+  },
+  cod_not_available: {
+    tone: 'border-red-300 bg-red-50 text-red-800',
+    text: (pin) => `Delhivery cannot collect cash at pincode ${pin}. Ask the customer to pay online, or reject the order.`,
+  },
+  prepaid_not_available: {
+    tone: 'border-red-300 bg-red-50 text-red-800',
+    text: (pin) => `Delhivery does not accept prepaid shipments to pincode ${pin}.`,
+  },
+}
+
+/**
+ * @param {{ status?: string | null, pincode: string, busy: boolean, onCheck: () => void }} props
+ */
+function ServiceabilityNotice({ status, pincode, busy, onCheck }) {
+  const notice = status ? SERVICEABILITY_NOTICES[status] : null
+  if (!notice) return null
+
+  return (
+    <div className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm ${notice.tone}`}>
+      <p className="min-w-0 flex-1">{notice.text(pincode)}</p>
+      {onCheck && (
+        <button
+          type="button"
+          onClick={onCheck}
+          disabled={busy}
+          className="shrink-0 rounded-md border border-current px-3 py-1 text-xs font-semibold transition hover:bg-white/60 disabled:opacity-50"
+        >
+          {busy ? 'Checking…' : 'Check now'}
+        </button>
+      )}
     </div>
   )
 }

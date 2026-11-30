@@ -11,6 +11,11 @@ export const ADMIN_ORDERS_ENDPOINTS = {
   /** @param {string} number */
   paymentNotes: (number) => `/api/v1/admin/orders/${encodeURIComponent(number)}/payment-notes`,
   /** @param {string} number */
+  serviceabilityCheck: (number) =>
+    `/api/v1/admin/orders/${encodeURIComponent(number)}/serviceability-check`,
+  /** @param {string} number */
+  shippingQuotes: (number) => `/api/v1/admin/orders/${encodeURIComponent(number)}/shipping-quotes`,
+  /** @param {string} number */
   allocation: (number) => `/api/v1/admin/orders/${encodeURIComponent(number)}/allocation`,
   /** @param {string} number */
   allocate: (number) => `/api/v1/admin/orders/${encodeURIComponent(number)}/allocate`,

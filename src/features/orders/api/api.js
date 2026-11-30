@@ -27,6 +27,7 @@ import { ADMIN_ORDERS_ENDPOINTS } from './endpoints'
  *   zoho_payment_id: string | null,
  *   b2b_order_id: string | null,
  *   handoff_status: string | null,
+ *   serviceability_status?: 'serviceable' | 'unknown' | 'not_serviceable' | 'cod_not_available' | 'prepaid_not_available' | null,
  *   shipping_address: {
  *     name: string, phone: string, line1: string, line2: string | null,
  *     city: string, state: string, pincode: string,
@@ -84,6 +85,46 @@ export async function fetchOrder(number) {
  */
 export async function updateOrderFulfilment(number, status) {
   const { data } = await apiClient.patch(ADMIN_ORDERS_ENDPOINTS.fulfilment(number), { status })
+  return data
+}
+
+/**
+ * @param {string} number
+ * @returns {Promise<{ ok: boolean, order: AdminOrderDetail }>}
+ */
+export async function checkOrderServiceability(number) {
+  const { data } = await apiClient.post(ADMIN_ORDERS_ENDPOINTS.serviceabilityCheck(number))
+  return data
+}
+
+/**
+ * @typedef {{
+ *   id: number, branch: string, branch_name: string, origin_pincode: string, destination_pincode: string,
+ *   mode: 'surface' | 'express', payment_type: 'prepaid' | 'cod', cod_amount: number,
+ *   weight_grams: number, length_cm: number | null, breadth_cm: number | null, height_cm: number | null,
+ *   chargeable_grams: number, charged_weight_grams: number | null, zone: string | null,
+ *   gross_amount: number, gst_amount: number, total_amount: number, admin: string | null, created_at: string | null,
+ * }} ShippingQuote
+ * @typedef {{ code: string, name: string, pincode: string, pincode_placeholder: boolean, value: number, suggested: boolean }} ShippingQuoteBranch
+ */
+
+/**
+ * @param {string} number
+ * @returns {Promise<{ data: ShippingQuote[], branches: ShippingQuoteBranch[] }>}
+ */
+export async function fetchShippingQuotes(number) {
+  const { data } = await apiClient.get(ADMIN_ORDERS_ENDPOINTS.shippingQuotes(number))
+  return data
+}
+
+/**
+ * Internal Delhivery cost quote; never changes the order total.
+ * @param {string} number
+ * @param {{ branch: string, weight_grams: number, mode: 'surface' | 'express', length_cm?: number, breadth_cm?: number, height_cm?: number }} body
+ * @returns {Promise<{ data: ShippingQuote }>}
+ */
+export async function createShippingQuote(number, body) {
+  const { data } = await apiClient.post(ADMIN_ORDERS_ENDPOINTS.shippingQuotes(number), body)
   return data
 }
 
