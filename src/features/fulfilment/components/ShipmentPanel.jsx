@@ -18,6 +18,7 @@ const SHIPMENT_STATUS = {
 
 const TRACKING_STATUS = {
   booked: { label: 'Booked', tone: 'muted' },
+  picked_up: { label: 'Picked up', tone: 'success' },
   in_transit: { label: 'In transit', tone: 'success' },
   out_for_delivery: { label: 'Out for delivery', tone: 'success' },
   delivered: { label: 'Delivered', tone: 'success' },

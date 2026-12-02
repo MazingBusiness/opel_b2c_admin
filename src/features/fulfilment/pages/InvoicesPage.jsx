@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getErrorMessage } from '../../../shared/api/client'
 import { formatMoney } from '../../orders/utils'
 import { fetchInvoices } from '../api'
+import { ZohoStatusPill } from '../components/ZohoInvoicePanel'
 import { ListFilters, PageHeader, Pager, TableShell, branchLabel, formatDate, td, th, useListParams } from '../components/ui'
 
 export function InvoicesPage() {
@@ -37,6 +38,7 @@ export function InvoicesPage() {
             <th className={th}>Customer</th>
             <th className={th}>Challans</th>
             <th className={th}>Total</th>
+            <th className={th}>Zoho</th>
             <th className={th}>Created</th>
           </>
         }
@@ -55,6 +57,7 @@ export function InvoicesPage() {
             </td>
             <td className={td}>{i.challans_count}</td>
             <td className={td}>{formatMoney(i.grand_total)}</td>
+            <td className={td}>{i.zoho_status ? <ZohoStatusPill status={i.zoho_status} /> : <span className="text-ink-muted">—</span>}</td>
             <td className={`${td} whitespace-nowrap text-ink-muted`}>{formatDate(i.created_at)}</td>
           </tr>
         ))}

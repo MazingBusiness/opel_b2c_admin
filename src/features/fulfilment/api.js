@@ -61,6 +61,11 @@ export async function createInvoice(challanIds) {
   const { data } = await apiClient.post(`${BASE}/invoices`, { challan_ids: challanIds })
   return data.invoice
 }
+export async function pushInvoiceToZoho({ id, lineTaxes }) {
+  const body = lineTaxes && Object.keys(lineTaxes).length > 0 ? { line_taxes: lineTaxes } : {}
+  const { data } = await apiClient.post(`${BASE}/invoices/${id}/push-zoho`, body)
+  return data.invoice
+}
 
 // ---- Delhivery shipments (one parcel per invoice) ---------------------------
 export async function fetchShipments(invoiceId) {

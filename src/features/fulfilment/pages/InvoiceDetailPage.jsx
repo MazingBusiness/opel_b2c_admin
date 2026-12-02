@@ -4,6 +4,7 @@ import { getErrorMessage } from '../../../shared/api/client'
 import { Alert } from '../../../shared/components/Alert'
 import { fetchInvoice } from '../api'
 import { ShipmentPanel } from '../components/ShipmentPanel'
+import { ZohoInvoicePanel } from '../components/ZohoInvoicePanel'
 import { Btn, Card, Field, PageHeader, formatDate } from '../components/ui'
 import { InvoiceLines } from './ChallansPage'
 
@@ -66,7 +67,8 @@ export function InvoiceDetailPage() {
           </ul>
         </Card>
       </div>
-      <div className="print:hidden">
+      <div className="space-y-6 print:hidden">
+        <ZohoInvoicePanel invoice={inv} />
         <ShipmentPanel invoiceId={inv.id} branch={inv.branch} />
       </div>
       <Card title="Lines">
