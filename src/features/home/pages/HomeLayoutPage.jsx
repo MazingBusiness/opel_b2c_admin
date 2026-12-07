@@ -12,17 +12,25 @@ const TYPE_LABEL = { hero: 'Hero slider', category_band: 'Category band', banner
 const iconButton =
   'inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40'
 
-/** Server section to editable form state: nulls become '' and pins become one text box. */
+/** Server section to editable form state: nulls become '', picks keep their display labels. */
 function toForm(/** @type {import('../api/api').HomeSection[]} */ sections) {
   const blank = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? '']))
   return sections.map((s) => {
     if (s.type === 'hero') return { ...s, slides: s.slides.map(blank) }
     if (s.type === 'banner_row') return { ...s, banners: s.banners.map(blank) }
-    return { ...s, title: s.title ?? '', pinned_text: (s.pinned_part_nos ?? []).join('\n') }
+    const labelled = (p) => ({ ...p, image_url: p.image_url ?? '' })
+    return {
+      ...s,
+      title: s.title ?? '',
+      pins: s.pinned_products ?? (s.pinned_part_nos ?? []).map((part_no) => ({ part_no, name: null, image: null })),
+      show_brands: s.show_brands ?? true,
+      brands: (s.brands ?? []).map(labelled),
+      categories: (s.categories ?? []).map(labelled),
+    }
   })
 }
 
-/** Form state back to the PUT shape: '' becomes null, pins split on commas and newlines. */
+/** Form state back to the PUT shape: '' becomes null, picks drop their display labels. */
 function toPayload(/** @type {Array<Record<string, any>>} */ form) {
   const nul = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && v.trim() === '' ? null : typeof v === 'string' ? v.trim() : v]))
   return form.map((s) => {
@@ -34,7 +42,10 @@ function toPayload(/** @type {Array<Record<string, any>>} */ form) {
       group_id: s.group_id === '' ? null : Number(s.group_id),
       title: s.title.trim() || null,
       product_limit: s.product_limit === '' ? null : Number(s.product_limit),
-      pinned_part_nos: s.pinned_text.split(/[\s,]+/).map((p) => p.trim()).filter(Boolean),
+      pinned_part_nos: s.pins.map((p) => p.part_no),
+      show_brands: Boolean(s.show_brands),
+      brands: s.brands.map((b) => ({ id: b.id, image_url: b.image_url.trim() || null })),
+      categories: s.categories.map((c) => ({ id: c.id, image_url: c.image_url.trim() || null })),
     }
   })
 }
@@ -44,7 +55,7 @@ function newSection(/** @type {string} */ type, /** @type {import('../api/api').
   if (type === 'hero') return { id, type, hidden: false, slides: [{ ...EMPTY_SLIDE }] }
   if (type === 'banner_row') return { id, type, hidden: false, banners: [{ ...EMPTY_BANNER }] }
   const first = groups.find((g) => g.visible) ?? groups[0]
-  return { id, type, hidden: false, group_id: first?.id ?? '', title: '', product_limit: 12, pinned_text: '' }
+  return { id, type, hidden: false, group_id: first?.id ?? '', title: '', product_limit: 12, pins: [], show_brands: true, brands: [], categories: [] }
 }
 
 function summary(/** @type {Record<string, any>} */ s, /** @type {import('../api/api').HomeGroup[]} */ groups) {
@@ -116,7 +127,7 @@ export function HomeLayoutPage() {
         <div>
           <h1 className="text-2xl font-semibold text-ink">Homepage</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Sections show on the storefront homepage in this order. Category bands fill themselves from live products, brands and categories.
+            Sections show on the storefront homepage in this order. Category bands use your picks first and fill the rest from live products, brands and categories.
           </p>
         </div>
         <div className="flex items-center gap-2">

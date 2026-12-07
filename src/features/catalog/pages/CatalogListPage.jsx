@@ -270,7 +270,7 @@ export function CatalogListPage() {
                         )}
                         {row.variants_overridden ? (
                           <span className="ml-1">
-                            <Pill tone="info">Variant</Pill>
+                            <Pill tone="info" title="Price or stock override">Price</Pill>
                           </span>
                         ) : null}
                       </td>

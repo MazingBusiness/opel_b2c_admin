@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import DOMPurify from 'dompurify'
 import { saveCatalogItem } from '../api/api'
 import { Pill } from './CatalogBadges'
 import { getErrorMessage, getFieldErrors } from '../../../shared/api/client'
@@ -30,6 +31,7 @@ const LABELS = {
 const HINTS = {
   hidden: 'Admin can hide; B2B inactive items stay off regardless.',
   sort_order: 'Lower shows first on the storefront.',
+  description: 'Same tags the storefront allows: headings, lists, tables, bold, links (https) and images (https).',
   current_stock: 'Storefront stock = min(B2B stock, this). Can only lower stock; 0 forces out of stock.',
   photos: 'One URL per line.',
   tags: 'Comma separated.',
@@ -39,10 +41,10 @@ const HINTS = {
 }
 
 const SECTIONS = [
+  { title: 'Price & stock', fields: ['unit_price', 'mrp', 'list_price', 'carton_price', 'current_stock'], grid: true },
   { title: 'Basics', fields: ['name', 'label', 'description', 'tags'] },
   { title: 'Media', fields: ['thumbnail_img', 'banner', 'photos'] },
   { title: 'Selling', fields: ['unit', 'min_qty', 'piece_per_carton', 'hsncode'] },
-  { title: 'Price & stock', fields: ['unit_price', 'mrp', 'list_price', 'carton_price', 'current_stock'] },
   { title: 'Visibility', fields: ['hidden', 'sort_order'] },
 ]
 const SECTIONED = new Set(SECTIONS.flatMap((s) => s.fields))
@@ -86,6 +88,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 function initialState(row) {
   const overridden = row.override !== null && row.override !== undefined
   return {
+    open: false,
     on: overridden,
     value: overridden ? toInput(row.override, row.kind) : toInput(row.kind === 'bool' ? true : row.b2b, row.kind),
   }
@@ -104,7 +107,7 @@ function desired(state, row) {
   else if (NUMERIC.includes(kind)) {
     const raw = String(state.value).trim()
     const n = Number(raw)
-    if (raw === '' || !Number.isFinite(n)) return { error: 'Enter a number, or turn Override off.' }
+    if (raw === '' || !Number.isFinite(n)) return { error: 'Enter a number, or reset to B2B.' }
     value = n
   } else {
     value = String(state.value)
@@ -116,36 +119,6 @@ function desired(state, row) {
   const b2b = kind === 'bool' ? Boolean(row.b2b) : norm(row.b2b, kind)
   if (same(norm(value, kind), b2b)) return { value: null }
   return { value }
-}
-
-/** @param {{ checked: boolean, onChange: (v: boolean) => void, disabled?: boolean, label: string }} props */
-function Switch({ checked, onChange, disabled, label }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className="inline-flex shrink-0 items-center gap-2 text-xs font-medium text-ink-muted disabled:opacity-50"
-    >
-      <span>Override</span>
-      <span
-        className={[
-          'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-          checked ? 'bg-brand' : 'bg-border',
-        ].join(' ')}
-      >
-        <span
-          className={[
-            'inline-block h-4 w-4 rounded-full bg-white shadow transition-transform',
-            checked ? 'translate-x-4' : 'translate-x-0.5',
-          ].join(' ')}
-        />
-      </span>
-    </button>
-  )
 }
 
 /** @param {{ src: unknown }} props */
@@ -162,95 +135,184 @@ function Thumb({ src }) {
   )
 }
 
+const DESCRIPTION_TAGS = [
+  'p', 'br', 'hr', 'div', 'span', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's',
+  'small', 'sub', 'sup', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'a', 'img',
+]
+
+/** Admin preview of description HTML: same allowlist idea as the backend, no scripts or handlers. */
+function safeDescriptionHtml(html) {
+  return DOMPurify.sanitize(String(html ?? ''), {
+    ALLOWED_TAGS: DESCRIPTION_TAGS,
+    ALLOWED_ATTR: ['href', 'src', 'alt'],
+    ALLOWED_URI_REGEXP: /^https:/i,
+  })
+}
+
+/** Plain text of an HTML string. DOMParser documents are inert (no scripts, no image loads). */
+function htmlText(html) {
+  const doc = new DOMParser().parseFromString(String(html ?? ''), 'text/html')
+  return (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
+
+/** @param {unknown} v @param {import('../api/api').CatalogFieldRow} row */
+function shown(v, row) {
+  if (row.field === 'description' && typeof v === 'string') return htmlText(v) || '(empty)'
+  if (row.kind === 'urls' && Array.isArray(v)) return v.length ? `${v.length} photo${v.length === 1 ? '' : 's'}` : '(none)'
+  return display(v, row.kind, row.field)
+}
+
+const PREVIEW_CLASS =
+  'rounded-md border border-dashed border-border bg-surface-muted/40 px-3 py-2 text-sm text-ink [&_a]:text-brand [&_a]:underline [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_h4]:font-semibold [&_img]:max-h-40 [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_table]:my-2 [&_td]:border [&_td]:border-border [&_td]:px-2 [&_th]:border [&_th]:border-border [&_th]:px-2 [&_ul]:list-disc [&_ul]:pl-5'
+
 /**
- * B2B vs override editor: one block per field, grouped into sections, sticky save bar.
- * @param {{
+ * @typedef {{
  *   entity: import('../api/api').CatalogEntity, id: number, version: number,
- *   fields: import('../api/api').CatalogFieldRow[], title?: string,
- *   onDirtyChange?: (dirty: boolean) => void,
+ *   fields: import('../api/api').CatalogFieldRow[], suffix?: string,
+ * }} OverridePart
+ * @typedef {import('../api/api').CatalogFieldRow & { key: string, part: number, label: string }} FormRow
+ */
+
+/** @param {OverridePart[]} parts @returns {FormRow[]} */
+function rowsOf(parts) {
+  const seen = new Set(parts[0]?.fields.map((f) => f.field) ?? [])
+  return parts.flatMap((p, part) =>
+    p.fields.map((f) => {
+      const base = LABELS[f.field] ?? f.field
+      const label = part > 0 && p.suffix && seen.has(f.field) ? `${base} (${p.suffix})` : base
+      return { ...f, key: `${part}:${f.field}`, part, label }
+    }),
+  )
+}
+
+/** @param {ReturnType<typeof desired>} plan @param {FormRow} row */
+const isDirty = (plan, row) => Boolean(plan.error) || !same(norm(plan.value, row.kind), norm(row.override, row.kind))
+
+/**
+ * Field editor: each row shows the live storefront value with Edit / Reset to B2B.
+ * Several parts (product + its default variant) share one save bar; each part is saved
+ * with its own version, one after the other, and only the parts that failed stay dirty.
+ * @param {{
+ *   parts: OverridePart[], title?: string, onDirtyChange?: (dirty: boolean) => void,
  * }} props
  */
-export function OverrideForm({ entity, id, version, fields, title, onDirtyChange }) {
+export function OverrideForm({ parts, title, onDirtyChange }) {
   const queryClient = useQueryClient()
-  const [state, setState] = useState(() => Object.fromEntries(fields.map((r) => [r.field, initialState(r)])))
+  const rows = rowsOf(parts)
+  const [state, setState] = useState(() => Object.fromEntries(rows.map((r) => [r.key, initialState(r)])))
   const [showErrors, setShowErrors] = useState(false)
-  const [onlyOverridden, setOnlyOverridden] = useState(false)
+  const [onlyEdited, setOnlyEdited] = useState(false)
   const [flash, setFlash] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failures, setFailures] = useState(/** @type {Record<number, unknown>} */ ({}))
 
-  const plans = Object.fromEntries(fields.map((r) => [r.field, desired(state[r.field], r)]))
-  const dirty = fields.filter((r) => {
-    const p = plans[r.field]
-    return p.error || !same(norm(p.value, r.kind), norm(r.override, r.kind))
-  })
-  const isDirty = dirty.length > 0
+  const plans = Object.fromEntries(rows.map((r) => [r.key, desired(state[r.key] ?? initialState(r), r)]))
+  const dirty = rows.filter((r) => isDirty(plans[r.key], r))
+  const anyDirty = dirty.length > 0
 
   useEffect(() => {
-    onDirtyChange?.(isDirty)
-  }, [isDirty, onDirtyChange])
+    onDirtyChange?.(anyDirty)
+  }, [anyDirty, onDirtyChange])
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
-  function refresh() {
-    queryClient.invalidateQueries({ queryKey: ['admin-catalog-item'] })
-    queryClient.invalidateQueries({ queryKey: ['admin-catalog-list'] })
-  }
+  // After a refetch (new versions), rows that now match the server close; failed edits stay.
+  const signature = parts.map((p) => `${p.entity}:${p.id}:${p.version}`).join('|')
+  useEffect(() => {
+    setState((prev) =>
+      Object.fromEntries(
+        rows.map((r) => {
+          const s = prev[r.key]
+          return [r.key, s && isDirty(desired(s, r), r) ? s : initialState(r)]
+        }),
+      ),
+    )
+    // rows is derived from parts, which the signature tracks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature])
 
-  const save = useMutation({
-    mutationFn: (/** @type {Record<string, unknown>} */ body) =>
-      saveCatalogItem(entity, id, { expected_version: version, fields: body }),
-    onSuccess: () => {
-      setFlash('Saved. Storefront uses the new values right away (listings may be cached up to a minute).')
-      refresh()
-    },
-  })
-
-  /** @param {string} field @param {Partial<{ on: boolean, value: unknown }>} patch */
-  function set(field, patch) {
-    setState((prev) => ({ ...prev, [field]: { ...prev[field], ...patch } }))
+  /** @param {string} key @param {Partial<{ open: boolean, on: boolean, value: unknown }>} patch */
+  function set(key, patch) {
+    setState((prev) => ({ ...prev, [key]: { ...(prev[key] ?? { open: false, on: false, value: '' }), ...patch } }))
     setFlash('')
   }
 
-  /** @param {import('../api/api').CatalogFieldRow} row @param {boolean} on */
-  function toggle(row, on) {
-    // Pre-fill with what the storefront shows now, so editing starts from the live value.
-    set(row.field, on ? { on, value: toInput(row.kind === 'bool' ? !row.effective : row.effective ?? row.b2b, row.kind) } : { on })
+  /** @param {FormRow} row */
+  function edit(row) {
+    const s = state[row.key] ?? initialState(row)
+    // Start from what the storefront shows now.
+    if (s.on) set(row.key, { open: true })
+    else set(row.key, { open: true, on: true, value: toInput(row.kind === 'bool' ? !row.effective : row.effective ?? row.b2b, row.kind) })
   }
+
+  /** @param {FormRow} row */
+  const cancel = (row) => set(row.key, initialState(row))
+  /** @param {FormRow} row */
+  const resetToB2b = (row) => set(row.key, { open: false, on: false })
 
   function discard() {
-    setState(Object.fromEntries(fields.map((r) => [r.field, initialState(r)])))
+    setState(Object.fromEntries(rows.map((r) => [r.key, initialState(r)])))
     setShowErrors(false)
-    save.reset()
+    setFailures({})
+    setFlash('')
   }
 
-  function submit() {
+  async function submit() {
     setShowErrors(true)
-    if (dirty.some((r) => plans[r.field].error)) return
-    /** @type {Record<string, unknown>} */
-    const body = {}
-    for (const r of dirty) body[r.field] = plans[r.field].value
-    if (Object.keys(body).length) save.mutate(body)
+    if (dirty.some((r) => plans[r.key].error)) return
+    setBusy(true)
+    setFlash('')
+    /** @type {Record<number, unknown>} */
+    const failed = {}
+    let saved = 0
+    for (const [index, part] of parts.entries()) {
+      const mine = dirty.filter((r) => r.part === index)
+      if (!mine.length) continue
+      /** @type {Record<string, unknown>} */
+      const body = {}
+      for (const r of mine) body[r.field] = plans[r.key].value
+      try {
+        await saveCatalogItem(part.entity, part.id, { expected_version: part.version, fields: body })
+        saved += 1
+      } catch (e) {
+        failed[index] = e
+      }
+    }
+    setFailures(failed)
+    if (saved) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-catalog-item'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-catalog-list'] }),
+      ])
+    }
+    setBusy(false)
+    if (!Object.keys(failed).length) {
+      setShowErrors(false)
+      setFlash('Saved. The storefront uses the new values right away (listings may be cached up to a minute).')
+    } else if (saved) {
+      setFlash('Some changes were saved. The ones still marked Unsaved need fixing.')
+    }
   }
 
-  const error = save.error
-  const serverErrors = error ? getFieldErrors(error) : {}
-  const isConflict = error?.response?.status === 409
-  const busy = save.isPending
-  const overriddenCount = fields.filter((r) => r.overridden).length
+  function loadLatest() {
+    discard()
+    queryClient.invalidateQueries({ queryKey: ['admin-catalog-item'] })
+  }
 
-  const byField = Object.fromEntries(fields.map((r) => [r.field, r]))
+  const editedCount = rows.filter((r) => r.overridden).length
   const groups = [
-    ...SECTIONS.map((s) => ({ title: s.title, rows: s.fields.map((f) => byField[f]).filter(Boolean) })),
-    { title: 'Other', rows: fields.filter((r) => !SECTIONED.has(r.field)) },
+    ...SECTIONS.map((s) => ({ ...s, rows: rows.filter((r) => s.fields.includes(r.field)) })),
+    { title: 'Other', grid: false, rows: rows.filter((r) => !SECTIONED.has(r.field)) },
   ]
-    .map((g) => ({ ...g, rows: onlyOverridden ? g.rows.filter((r) => r.overridden || state[r.field].on) : g.rows }))
+    .map((g) => ({ ...g, rows: onlyEdited ? g.rows.filter((r) => r.overridden || dirty.includes(r)) : g.rows }))
     .filter((g) => g.rows.length)
 
-  /** @param {import('../api/api').CatalogFieldRow} row */
+  /** @param {FormRow} row @param {string} inputId @param {string | undefined} err */
   function renderInput(row, inputId, err) {
-    const s = state[row.field]
+    const s = state[row.key] ?? initialState(row)
     const cls = [inputClass, err ? 'border-red-500' : 'border-border'].join(' ')
     if (row.kind === 'bool') {
       return (
-        <select id={inputId} value={s.value ? 'hidden' : 'visible'} onChange={(e) => set(row.field, { value: e.target.value === 'hidden' })} className={cls}>
+        <select id={inputId} value={s.value ? 'hidden' : 'visible'} onChange={(e) => set(row.key, { value: e.target.value === 'hidden' })} className={cls}>
           <option value="hidden">Hidden on storefront</option>
           <option value="visible">Visible (if B2B is active)</option>
         </select>
@@ -258,7 +320,7 @@ export function OverrideForm({ entity, id, version, fields, title, onDirtyChange
     }
     if (row.kind === 'text' || row.kind === 'urls') {
       return (
-        <textarea id={inputId} rows={row.kind === 'text' ? 6 : 3} value={String(s.value)} onChange={(e) => set(row.field, { value: e.target.value })} className={cls} />
+        <textarea id={inputId} rows={row.kind === 'text' ? 8 : 3} value={String(s.value)} onChange={(e) => set(row.key, { value: e.target.value })} className={[cls, 'font-mono text-xs'].join(' ')} />
       )
     }
     return (
@@ -269,9 +331,84 @@ export function OverrideForm({ entity, id, version, fields, title, onDirtyChange
         min={row.kind === 'sort' ? undefined : row.kind === 'qty' ? 1 : 0}
         max={row.kind === 'stock' && typeof row.b2b === 'number' ? row.b2b : undefined}
         value={String(s.value)}
-        onChange={(e) => set(row.field, { value: e.target.value })}
-        className={[cls, NUMERIC.includes(row.kind) ? 'max-w-xs' : ''].join(' ')}
+        onChange={(e) => set(row.key, { value: e.target.value })}
+        className={cls}
       />
+    )
+  }
+
+  /** @param {FormRow} row */
+  function renderRow(row) {
+    const s = state[row.key] ?? initialState(row)
+    const plan = plans[row.key]
+    const part = parts[row.part]
+    const err = (showErrors && plan.error) || getFieldErrors(failures[row.part])[`fields.${row.field}`]
+    const inputId = `${part.entity}-${part.id}-${row.field}`
+    const pending = dirty.includes(row)
+    const resetting = pending && !s.on
+    const sameAsB2b = s.on && !plan.error && plan.value === null
+    const live = resetting ? row.b2b : row.effective
+    return (
+      <div
+        key={row.key}
+        className={['rounded-md border px-3 py-2.5', pending ? 'border-amber-300 bg-amber-50/40' : s.open ? 'border-brand/40 bg-brand/5' : 'border-border'].join(' ')}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={inputId} title={row.field} className="text-xs font-medium text-ink-muted">
+                {row.label}
+              </label>
+              {row.overridden && !resetting ? <Pill tone="info">Edited</Pill> : null}
+              {resetting ? <Pill tone="warn">Resets to B2B on save</Pill> : pending ? <Pill tone="warn">Unsaved</Pill> : null}
+            </div>
+            {!s.open ? (
+              <div className="mt-1 flex items-start gap-3">
+                {IMAGE_FIELDS.has(row.field) ? <Thumb src={live} /> : null}
+                <p className="line-clamp-2 min-w-0 whitespace-pre-wrap break-words text-sm font-medium text-ink">{shown(live, row)}</p>
+              </div>
+            ) : null}
+            {!s.open && row.overridden && !resetting ? (
+              <p className="mt-0.5 line-clamp-1 break-words text-xs text-ink-muted">B2B: {shown(row.field === 'hidden' ? false : row.b2b, row)}</p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-3 text-xs font-medium">
+            {s.open || resetting ? (
+              <button type="button" disabled={busy} onClick={() => cancel(row)} className="text-ink-muted hover:text-ink hover:underline disabled:opacity-50">
+                {resetting ? 'Undo' : 'Cancel'}
+              </button>
+            ) : (
+              <button type="button" disabled={busy} onClick={() => edit(row)} className="text-brand hover:underline disabled:opacity-50">
+                Edit
+              </button>
+            )}
+            {(row.overridden && !resetting) || (s.open && s.on && row.overridden) ? (
+              <button type="button" disabled={busy} onClick={() => resetToB2b(row)} className="text-red-700 hover:underline disabled:opacity-50">
+                Reset to B2B
+              </button>
+            ) : null}
+          </div>
+        </div>
+        {s.open ? (
+          <div className="mt-2 space-y-1.5">
+            {renderInput(row, inputId, err)}
+            {err ? (
+              <p className="text-xs text-red-600">{err}</p>
+            ) : sameAsB2b && row.overridden ? (
+              <p className="text-xs text-amber-700">Same as B2B, so saving resets it to B2B.</p>
+            ) : HINTS[row.field] ? (
+              <p className="text-xs text-ink-muted">{HINTS[row.field]}</p>
+            ) : null}
+            <p className="line-clamp-2 break-words text-xs text-ink-muted">B2B: {shown(row.field === 'hidden' ? false : row.b2b, row)}</p>
+            {row.field === 'description' && String(s.value).trim() ? (
+              <div>
+                <p className="mb-1 text-xs font-medium text-ink-muted">Preview</p>
+                <div className={PREVIEW_CLASS} dangerouslySetInnerHTML={{ __html: safeDescriptionHtml(s.value) }} />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     )
   }
 
@@ -281,99 +418,45 @@ export function OverrideForm({ entity, id, version, fields, title, onDirtyChange
         <div>
           <h2 className="text-base font-semibold text-ink">{title ?? 'Fields'}</h2>
           <p className="text-xs text-ink-muted">
-            {overriddenCount ? `${overriddenCount} overridden` : 'All from B2B'} · version {version}
+            {editedCount ? `${editedCount} edited, the rest come from B2B` : 'Everything comes from B2B'}
           </p>
         </div>
         <label className="inline-flex items-center gap-2 text-sm text-ink-muted">
-          <input type="checkbox" checked={onlyOverridden} onChange={(e) => setOnlyOverridden(e.target.checked)} />
-          Overridden only
+          <input type="checkbox" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} />
+          Show edited only
         </label>
       </div>
 
-      {flash || error ? (
+      {flash || Object.keys(failures).length ? (
         <div className="space-y-3 px-5 pt-4">
-          {flash ? <Alert tone="success">{flash}</Alert> : null}
-          {isConflict ? (
-            <Alert tone="error">
-              <span>{getErrorMessage(error)}</span>{' '}
-              <button type="button" className="font-semibold underline" onClick={refresh}>
-                Load latest (discards edits here)
-              </button>
-            </Alert>
-          ) : error ? (
-            <Alert tone="error">{getErrorMessage(error)}</Alert>
-          ) : null}
+          {flash ? <Alert tone={Object.keys(failures).length ? 'info' : 'success'}>{flash}</Alert> : null}
+          {Object.entries(failures).map(([index, error]) => {
+            const label = parts.length > 1 ? `${parts[Number(index)].suffix ?? 'Fields'}: ` : ''
+            return /** @type {any} */ (error)?.response?.status === 409 ? (
+              <Alert key={index} tone="error">
+                <span>{label}{getErrorMessage(error)}</span>{' '}
+                <button type="button" className="font-semibold underline" onClick={loadLatest}>
+                  Load latest (discards edits here)
+                </button>
+              </Alert>
+            ) : (
+              <Alert key={index} tone="error">{label}{getErrorMessage(error)}</Alert>
+            )
+          })}
         </div>
       ) : null}
 
       <div className="space-y-6 px-5 py-5">
-        {groups.length === 0 ? <p className="text-sm text-ink-muted">No overridden fields.</p> : null}
+        {groups.length === 0 ? <p className="text-sm text-ink-muted">No edited fields.</p> : null}
         {groups.map((g) => (
           <div key={g.title}>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.title}</h3>
-            <div className="space-y-2">
-              {g.rows.map((row) => {
-                const s = state[row.field]
-                const plan = plans[row.field]
-                const err = (showErrors && plan.error) || serverErrors[`fields.${row.field}`]
-                const inputId = `${entity}-${id}-${row.field}`
-                const pending = dirty.includes(row)
-                const sameAsB2b = s.on && !plan.error && plan.value === null
-                return (
-                  <div
-                    key={row.field}
-                    className={[
-                      'rounded-md border border-l-4 px-4 py-3',
-                      s.on ? 'border-border border-l-brand bg-brand/5' : 'border-border border-l-transparent',
-                    ].join(' ')}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label htmlFor={inputId} title={row.field} className="font-medium text-ink">
-                            {LABELS[row.field] ?? row.field}
-                          </label>
-                          {row.overridden ? <Pill tone="info">Overridden</Pill> : null}
-                          {pending ? <Pill tone="warn">Unsaved</Pill> : null}
-                        </div>
-                        <div className="mt-1 flex items-start gap-3">
-                          {IMAGE_FIELDS.has(row.field) ? <Thumb src={s.on ? row.effective : row.b2b} /> : null}
-                          <p className="line-clamp-3 min-w-0 whitespace-pre-wrap break-words text-sm text-ink-muted">
-                            <span className="text-xs font-semibold uppercase tracking-wide">B2B </span>
-                            {display(row.field === 'hidden' ? false : row.b2b, row.kind, row.field)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <Switch checked={s.on} disabled={busy} onChange={(on) => toggle(row, on)} label={`Override ${LABELS[row.field] ?? row.field}`} />
-                        {row.overridden && s.on ? (
-                          <button type="button" disabled={busy} onClick={() => toggle(row, false)} className="text-xs font-medium text-red-700 hover:underline disabled:opacity-50">
-                            Revert to B2B
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-                    {s.on ? (
-                      <div className="mt-3">
-                        {renderInput(row, inputId, err)}
-                        {err ? (
-                          <p className="mt-1 text-xs text-red-600">{err}</p>
-                        ) : sameAsB2b ? (
-                          <p className="mt-1 text-xs text-amber-700">Same as B2B, so it won’t be saved as an override.</p>
-                        ) : HINTS[row.field] ? (
-                          <p className="mt-1 text-xs text-ink-muted">{HINTS[row.field]}</p>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
+            <div className={g.grid ? 'grid gap-2 sm:grid-cols-2' : 'space-y-2'}>{g.rows.map(renderRow)}</div>
           </div>
         ))}
       </div>
 
-      {isDirty ? (
+      {anyDirty ? (
         <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 rounded-b-lg border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
           <p className="text-sm font-medium text-ink">
             {dirty.length} unsaved change{dirty.length === 1 ? '' : 's'}

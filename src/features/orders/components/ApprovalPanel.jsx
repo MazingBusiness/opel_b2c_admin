@@ -22,10 +22,16 @@ function toQty(value) {
  */
 function StockHint({ line, code, qty }) {
   if (!line.stock) return null
-  if (line.stock_status === 'unavailable') {
-    return <p className="mt-1 text-[11px] text-ink-muted">Stock unavailable</p>
-  }
   const s = line.stock[code]
+  if (!s) return null
+  if (line.stock_status === 'unavailable') {
+    return (
+      <p className="mt-1 text-[11px] leading-tight text-ink-muted">
+        Stock unavailable
+        {s.b2c_pending > 0 ? ` · ${s.b2c_pending} pending` : ''}
+      </p>
+    )
+  }
   const over = s.left !== null && qty > s.left
   return (
     <p className={['mt-1 text-[11px] leading-tight', over ? 'text-amber-700' : 'text-ink-muted'].join(' ')}>

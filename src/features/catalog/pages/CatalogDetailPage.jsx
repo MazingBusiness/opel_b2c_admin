@@ -17,6 +17,18 @@ function parseEntity(value) {
   return value === 'groups' || value === 'categories' || value === 'products' || value === 'variants' ? value : null
 }
 
+/** Variant fields shown when a product has one variant (B2B sends one per part no). */
+const SINGLE_VARIANT_FIELDS = new Set(['unit_price', 'mrp', 'list_price', 'carton_price', 'current_stock'])
+
+/**
+ * Price & stock rows for a single-variant product. Other variant fields (label, min qty, HSN)
+ * duplicate product fields, so they only show when an old override still needs clearing.
+ * @param {import('../api/api').CatalogFieldRow[]} fields
+ */
+function singleVariantFields(fields) {
+  return fields.filter((f) => SINGLE_VARIANT_FIELDS.has(f.field) || f.overridden)
+}
+
 /** @param {{ locked: Array<{ field: string, value: unknown }> }} props */
 function LockedFields({ locked }) {
   return (
@@ -109,6 +121,8 @@ export function CatalogDetailPage() {
   const { anyDirty, reporter } = useDirtyForms()
   useUnsavedGuard(anyDirty)
   const item = data?.item ?? {}
+  const variants = entity === 'products' ? (data?.variants ?? []) : []
+  const single = variants.length === 1 ? variants[0] : null
 
   return (
     <div className="space-y-5">
@@ -134,6 +148,7 @@ export function CatalogDetailPage() {
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
                   {ENTITY_LABEL[entity]}
                   {entity === 'categories' ? (item.level === 'sub' ? ' · subcategory' : ' · top-level') : ''} · #{data.id}
+                  {single ? <span className="font-mono normal-case"> · {single.part_no}</span> : null}
                 </p>
                 <h1 className="mt-1 text-2xl font-semibold text-ink">{item.name ?? item.part_no}</h1>
                 {item.b2b_name && item.b2b_name !== item.name ? (
@@ -142,7 +157,7 @@ export function CatalogDetailPage() {
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                   <VisibilityPill row={item} />
                   {data.overridden_fields.length ? (
-                    <Pill tone="info">{data.overridden_fields.length} overridden</Pill>
+                    <Pill tone="info">{data.overridden_fields.length} edited</Pill>
                   ) : (
                     <Pill>All B2B</Pill>
                   )}
@@ -172,25 +187,30 @@ export function CatalogDetailPage() {
                 B2B details (locked)
               </summary>
               <div className="mt-3">
-                <LockedFields locked={data.locked} />
+                <LockedFields
+                  locked={single ? [...data.locked, ...single.locked.filter((l) => !data.locked.some((p) => p.field === l.field))] : data.locked}
+                />
               </div>
             </details>
           </div>
 
           <OverrideForm
-            key={`${entity}:${data.id}:${data.version}`}
-            entity={/** @type {any} */ (entity)}
-            id={data.id}
-            version={data.version}
-            fields={data.fields}
-            title={entity === 'products' ? 'Product fields' : 'Fields'}
+            key={`${entity}:${data.id}`}
+            parts={[
+              { entity: /** @type {any} */ (entity), id: data.id, version: data.version, fields: data.fields },
+              // Price/stock overrides live on the default variant; same save bar.
+              ...(single
+                ? [{ entity: /** @type {const} */ ('variants'), id: single.id, version: single.version, fields: singleVariantFields(single.fields), suffix: 'variant' }]
+                : []),
+            ]}
+            title={entity === 'products' ? 'Product details' : 'Fields'}
             onDirtyChange={reporter(`${entity}:${data.id}`)}
           />
 
-          {entity === 'products' && data.variants?.length ? (
+          {variants.length > 1 ? (
             <div className="space-y-4">
               <h2 className="text-lg font-semibold text-ink">Variants — price &amp; stock</h2>
-              {data.variants.map((v) => (
+              {variants.map((v) => (
                 <div key={v.id} className="space-y-2">
                   <details className="rounded-lg border border-border bg-surface px-5 py-3 shadow-sm">
                     <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-wide text-ink-muted hover:text-ink">
@@ -202,11 +222,8 @@ export function CatalogDetailPage() {
                   </details>
                   <OverrideForm
                     onDirtyChange={reporter(`variants:${v.id}`)}
-                    key={`variants:${v.id}:${v.version}`}
-                    entity="variants"
-                    id={v.id}
-                    version={v.version}
-                    fields={v.fields}
+                    key={`variants:${v.id}`}
+                    parts={[{ entity: 'variants', id: v.id, version: v.version, fields: v.fields }]}
                     title={`Variant ${v.part_no}${v.is_default ? ' (default)' : ''}`}
                   />
                 </div>

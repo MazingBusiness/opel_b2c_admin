@@ -1,4 +1,12 @@
 import { HiOutlinePlus, HiOutlineTrash } from 'react-icons/hi'
+import { LookupPicker, PickList } from './LookupPicker'
+
+/** @template T @param {T[]} list @param {number} i @param {number} d @returns {T[]} */
+function move(list, i, d) {
+  const next = [...list]
+  ;[next[i], next[i + d]] = [next[i + d], next[i]]
+  return next
+}
 
 const inputClass =
   'mt-1 w-full rounded-md border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand'
@@ -77,6 +85,9 @@ export function SectionEditor({ section, index, errors, groups, tones, onChange 
 
   if (section.type === 'category_band') {
     const group = groups.find((g) => g.id === Number(section.group_id))
+    const pins = section.pins ?? []
+    const brands = section.brands ?? []
+    const categories = section.categories ?? []
     return (
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -84,7 +95,7 @@ export function SectionEditor({ section, index, errors, groups, tones, onChange 
           <select
             id={`${base}-group`}
             value={section.group_id ?? ''}
-            onChange={(e) => set({ group_id: e.target.value ? Number(e.target.value) : '' })}
+            onChange={(e) => set({ group_id: e.target.value ? Number(e.target.value) : '', categories: [] })}
             className={[inputClass, err('group_id') ? 'border-red-500' : 'border-border'].join(' ')}
           >
             <option value="">Choose a group…</option>
@@ -96,19 +107,84 @@ export function SectionEditor({ section, index, errors, groups, tones, onChange 
             : group && !group.visible ? <p className="mt-1 text-xs text-amber-700">This group is hidden in the catalog, so the band will not show.</p> : null}
         </div>
         <Field id={`${base}-title`} label="Title (optional)" placeholder={group?.name ?? 'Defaults to the group name'} value={section.title} onChange={(v) => set({ title: v })} error={err('title')} />
-        <Field id={`${base}-limit`} label="Products shown" type="number" min={4} max={24} value={section.product_limit} onChange={(v) => set({ product_limit: v })} error={err('product_limit')} hint="4 to 24. In-stock products from this group fill the rest after pins." />
-        <div>
-          <label htmlFor={`${base}-pins`} className="block text-xs font-medium text-ink">Pinned part numbers (optional)</label>
-          <textarea
-            id={`${base}-pins`}
-            rows={2}
-            value={section.pinned_text}
-            placeholder="One per line or comma separated, shown first in this order"
-            onChange={(e) => set({ pinned_text: e.target.value })}
-            className={[inputClass, err('pinned_part_nos') ? 'border-red-500' : 'border-border'].join(' ')}
+        <Field id={`${base}-limit`} label="Products shown" type="number" min={4} max={24} value={section.product_limit} onChange={(v) => set({ product_limit: v })} error={err('product_limit')} hint="4 to 24. After pins: OPEL by price low to high, then other brands." />
+        <div className="sm:col-span-2">
+          <LookupPicker
+            id={`${base}-pin-search`}
+            label="Pinned products (optional, shown first in this order)"
+            type="product"
+            placeholder="Type a product name or part number…"
+            hint="Then OPEL products by price low to high, then other brands. Out-of-stock pins drop to the end."
+            error={err('pinned_part_nos')}
+            disabled={pins.length >= 24}
+            isPicked={(row) => pins.some((p) => p.part_no === row.part_no)}
+            onPick={(row) => row.part_no && set({ pins: [...pins, { part_no: row.part_no, name: row.name, image: row.image }] })}
           />
-          {err('pinned_part_nos') ? <p className="mt-1 text-xs text-red-600">{err('pinned_part_nos')}</p>
-            : <p className="mt-1 text-xs text-ink-muted">Unknown or out-of-stock part numbers are skipped.</p>}
+          <div className="mt-2">
+            <PickList
+              items={pins.map((p) => ({ key: p.part_no, name: p.name ?? null, sub: p.part_no, image: p.image }))}
+              onMove={(i, d) => set({ pins: move(pins, i, d) })}
+              onRemove={(i) => set({ pins: pins.filter((_, j) => j !== i) })}
+              empty="No pins."
+            />
+          </div>
+        </div>
+        <div>
+          <label className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-ink">
+            <input type="checkbox" checked={section.show_brands ?? true} onChange={(e) => set({ show_brands: e.target.checked })} />
+            Show “Shop by brand” in this band
+          </label>
+          {section.show_brands ?? true ? (
+          <>
+          <LookupPicker
+            id={`${base}-brand-search`}
+            label="Shop by brand (optional, up to 8)"
+            type="brand"
+            placeholder="Search brands…"
+            hint="Leave empty to show the brands with the most products in this group."
+            error={err('brands')}
+            disabled={brands.length >= 8}
+            isPicked={(row) => brands.some((b) => b.id === row.id)}
+            onPick={(row) => set({ brands: [...brands, { id: row.id, name: row.name, image: row.image, image_url: '' }] })}
+          />
+          <div className="mt-2">
+            <PickList
+              items={brands.map((b) => ({ key: String(b.id), name: b.name ?? null, image: b.image, image_url: b.image_url }))}
+              onMove={(i, d) => set({ brands: move(brands, i, d) })}
+              onRemove={(i) => set({ brands: brands.filter((_, j) => j !== i) })}
+              onImage={(i, url) => set({ brands: brands.map((b, j) => (j === i ? { ...b, image_url: url } : b)) })}
+              imageError={(i) => err(`brands.${i}.image_url`) ?? err(`brands.${i}.id`)}
+              empty="Automatic."
+            />
+          </div>
+          </>
+          ) : (
+            <p className="text-xs text-ink-muted">Hidden. Categories use the full width on the storefront.</p>
+          )}
+        </div>
+        <div>
+          <LookupPicker
+            id={`${base}-cat-search`}
+            label="Categories (optional, up to 8)"
+            type="category"
+            groupId={Number(section.group_id) || undefined}
+            placeholder={section.group_id ? 'Search categories in this group…' : 'Choose a group first'}
+            hint="Leave empty to show the busiest categories in this group."
+            error={err('categories')}
+            disabled={!section.group_id || categories.length >= 8}
+            isPicked={(row) => categories.some((c) => c.id === row.id)}
+            onPick={(row) => set({ categories: [...categories, { id: row.id, name: row.name, image: row.image, image_url: '' }] })}
+          />
+          <div className="mt-2">
+            <PickList
+              items={categories.map((c) => ({ key: String(c.id), name: c.name ?? null, image: c.image, image_url: c.image_url }))}
+              onMove={(i, d) => set({ categories: move(categories, i, d) })}
+              onRemove={(i) => set({ categories: categories.filter((_, j) => j !== i) })}
+              onImage={(i, url) => set({ categories: categories.map((c, j) => (j === i ? { ...c, image_url: url } : c)) })}
+              imageError={(i) => err(`categories.${i}.image_url`) ?? err(`categories.${i}.id`)}
+              empty="Automatic."
+            />
+          </div>
         </div>
       </div>
     )
