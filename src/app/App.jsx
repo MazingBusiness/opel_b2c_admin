@@ -23,6 +23,8 @@ import { InvoicesPage } from '../features/fulfilment/pages/InvoicesPage'
 import { InvoiceDetailPage } from '../features/fulfilment/pages/InvoiceDetailPage'
 import { HomeLayoutPage } from '../features/home/pages/HomeLayoutPage'
 import { AdminsListPage } from '../features/admins/pages/AdminsListPage'
+import { OffersListPage } from '../features/offers/pages/OffersListPage'
+import { OfferEditorPage } from '../features/offers/pages/OfferEditorPage'
 import { AdminFormPage } from '../features/admins/pages/AdminFormPage'
 
 function ProtectedRoute() {
@@ -112,6 +114,11 @@ export function App() {
             </Route>
             <Route element={<RequireAccess module="homepage" />}>
               <Route path="/homepage" element={<HomeLayoutPage />} />
+            </Route>
+            <Route element={<RequireAccess module="offers" />}>
+              <Route path="/offers" element={<OffersListPage />} />
+              <Route path="/offers/new" element={<OfferEditorPage />} />
+              <Route path="/offers/:id" element={<OfferEditorPage />} />
             </Route>
             <Route element={<RequireAccess module="seo" />}>
               <Route path="/seo" element={<SeoListPage />} />

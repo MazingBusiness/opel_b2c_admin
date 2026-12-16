@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { HiOutlineClipboardList, HiOutlineCube, HiOutlineDocumentDuplicate, HiOutlineReceiptTax, HiOutlineCollection, HiOutlineGlobeAlt, HiOutlineTemplate, HiOutlineHome, HiOutlineLogout, HiOutlineShieldCheck, HiOutlineUserCircle, HiOutlineUsers } from 'react-icons/hi'
+import { HiOutlineClipboardList, HiOutlineCube, HiOutlineDocumentDuplicate, HiOutlineReceiptTax, HiOutlineCollection, HiOutlineGlobeAlt, HiOutlineTag, HiOutlineTemplate, HiOutlineHome, HiOutlineLogout, HiOutlineShieldCheck, HiOutlineUserCircle, HiOutlineUsers } from 'react-icons/hi'
 import { canUseModule, useAuthStore } from '../../features/auth/store/useAuthStore'
 import { logoutRequest } from '../../features/auth/api/api'
 import opelLogo from '../../assets/images/opelLogo.jpg'
@@ -114,6 +114,12 @@ export function AdminLayout() {
               <NavLink to="/homepage" className={navLinkClass}>
                 <HiOutlineTemplate className="h-4 w-4" aria-hidden />
                 Homepage
+              </NavLink>
+            ) : null}
+            {can('offers') ? (
+              <NavLink to="/offers" className={navLinkClass}>
+                <HiOutlineTag className="h-4 w-4" aria-hidden />
+                Offers
               </NavLink>
             ) : null}
             {can('seo') ? (
