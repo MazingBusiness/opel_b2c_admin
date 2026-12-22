@@ -169,9 +169,11 @@ export function ChallansPage() {
   )
 }
 
-/** Shared by the preview and the saved invoice. Prices already include GST. */
+/** Shared by the preview and the saved invoice. Prices already include GST; a coupon comes off before GST. */
 export function InvoiceLines({ data }) {
   const intra = Boolean(data.intra_state)
+  const lines = data.lines ?? data.items
+  const hasCoupon = lines.some((l) => Number(l.coupon_discount) > 0)
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto">
@@ -182,6 +184,7 @@ export function InvoiceLines({ data }) {
               <th className={th}>HSN</th>
               <th className={th}>Qty</th>
               <th className={th}>Price (incl. GST)</th>
+              {hasCoupon ? <th className={th}>Coupon</th> : null}
               <th className={th}>GST %</th>
               <th className={th}>Taxable</th>
               {intra ? <th className={th}>CGST</th> : null}
@@ -190,7 +193,7 @@ export function InvoiceLines({ data }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {(data.lines ?? data.items).map((l, idx) => (
+            {lines.map((l, idx) => (
               <tr key={l.challan_item_id ?? idx}>
                 <td className={td}>
                   {l.title}
@@ -199,6 +202,11 @@ export function InvoiceLines({ data }) {
                 <td className={td}>{l.hsn || '—'}</td>
                 <td className={td}>{l.qty}</td>
                 <td className={td}>{formatMoney(l.unit_price)}</td>
+                {hasCoupon ? (
+                  <td className={td}>
+                    {Number(l.coupon_discount) > 0 ? '−' + formatMoney(l.coupon_discount) : '—'}
+                  </td>
+                ) : null}
                 <td className={td}>{Number(l.gst_rate)}%</td>
                 <td className={td}>{formatMoney(l.taxable)}</td>
                 {intra ? <td className={td}>{formatMoney(l.cgst)}</td> : null}

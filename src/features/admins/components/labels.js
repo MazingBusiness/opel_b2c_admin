@@ -6,6 +6,7 @@ export const MODULE_LABELS = {
   homepage: 'Homepage',
   seo: 'SEO',
   offers: 'Offers',
+  coupons: 'Coupons',
 }
 
 export const AUDIT_LABELS = {

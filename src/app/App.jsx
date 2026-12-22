@@ -25,6 +25,9 @@ import { HomeLayoutPage } from '../features/home/pages/HomeLayoutPage'
 import { AdminsListPage } from '../features/admins/pages/AdminsListPage'
 import { OffersListPage } from '../features/offers/pages/OffersListPage'
 import { OfferEditorPage } from '../features/offers/pages/OfferEditorPage'
+import { OffersPageBuilderPage } from '../features/offers-page/pages/OffersPageBuilderPage'
+import { CouponsPage } from '../features/coupons/pages/CouponsPage'
+import { CouponEditorPage } from '../features/coupons/pages/CouponEditorPage'
 import { AdminFormPage } from '../features/admins/pages/AdminFormPage'
 
 function ProtectedRoute() {
@@ -119,6 +122,12 @@ export function App() {
               <Route path="/offers" element={<OffersListPage />} />
               <Route path="/offers/new" element={<OfferEditorPage />} />
               <Route path="/offers/:id" element={<OfferEditorPage />} />
+              <Route path="/offers-page" element={<OffersPageBuilderPage />} />
+            </Route>
+            <Route element={<RequireAccess module="coupons" />}>
+              <Route path="/coupons" element={<CouponsPage />} />
+              <Route path="/coupons/new" element={<CouponEditorPage />} />
+              <Route path="/coupons/:id" element={<CouponEditorPage />} />
             </Route>
             <Route element={<RequireAccess module="seo" />}>
               <Route path="/seo" element={<SeoListPage />} />

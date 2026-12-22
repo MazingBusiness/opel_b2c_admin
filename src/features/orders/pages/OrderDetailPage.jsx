@@ -292,14 +292,24 @@ export function OrderDetailPage() {
                       <td className="py-3 pr-4 text-right tabular-nums text-ink-muted">
                         {formatMoney(item.unit_price)}
                       </td>
-                      <td className="py-3 text-right tabular-nums">{formatMoney(item.line_total)}</td>
+                      <td className="py-3 text-right tabular-nums">
+                        {formatMoney(item.line_total)}
+                        {item.coupon_discount > 0 && (
+                          <div className="text-xs text-ink-muted">
+                            Coupon −{formatMoney(item.coupon_discount)}
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-3">
+            <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-4">
               <Field label="Subtotal">{formatMoney(order.subtotal)}</Field>
+              <Field label={order.coupon_code ? 'Coupon ' + order.coupon_code : 'Coupon'}>
+                {order.coupon_discount > 0 ? '−' + formatMoney(order.coupon_discount) : '—'}
+              </Field>
               <Field label="Shipping">{formatMoney(order.shipping_fee)}</Field>
               <Field label="Grand total">
                 <span className="font-semibold">{formatMoney(order.grand_total)}</span>

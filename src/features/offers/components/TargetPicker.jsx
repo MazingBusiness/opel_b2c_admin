@@ -17,7 +17,7 @@ const smallButton = 'rounded-md border border-border px-2 py-1 text-xs font-medi
  *   allowInclude: boolean, productOnly: boolean, disabled?: boolean,
  * }} props
  */
-export function TargetPicker({ targets, onAdd, allowInclude, productOnly, disabled }) {
+export function TargetPicker({ targets, onAdd, allowInclude, productOnly, disabled, lookup = lookupOfferTargets, types = null }) {
   const [type, setType] = useState('product')
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
@@ -33,7 +33,7 @@ export function TargetPicker({ targets, onAdd, allowInclude, productOnly, disabl
   const needsInput = activeType === 'product' && debounced.length < 2 && !categoryId
   const results = useQuery({
     queryKey: ['admin-offers-lookup', activeType, debounced, activeType === 'product' ? categoryId : '', page],
-    queryFn: () => lookupOfferTargets({
+    queryFn: () => lookup({
       type: activeType,
       q: debounced || undefined,
       category_id: activeType === 'product' && categoryId ? Number(categoryId) : undefined,
@@ -45,7 +45,7 @@ export function TargetPicker({ targets, onAdd, allowInclude, productOnly, disabl
   })
   const categories = useQuery({
     queryKey: ['admin-offers-lookup', 'category', '', '', 1],
-    queryFn: () => lookupOfferTargets({ type: 'category' }),
+    queryFn: () => lookup({ type: 'category' }),
     enabled: !disabled && activeType === 'product',
     staleTime: 300_000,
   })
@@ -57,7 +57,7 @@ export function TargetPicker({ targets, onAdd, allowInclude, productOnly, disabl
   return (
     <div className="rounded-md border border-border p-3">
       <div className="flex flex-wrap gap-1.5">
-        {TARGET_TYPES.map((t) => {
+        {(types ?? TARGET_TYPES).map((t) => {
           const off = productOnly && t.value !== 'product'
           return (
             <button
