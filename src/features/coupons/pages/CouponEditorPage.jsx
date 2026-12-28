@@ -388,12 +388,32 @@ function CouponEditor({ id, coupon }) {
       {Object.keys(errors).length ? <Alert tone="error">{Object.values(errors).join(' ')}</Alert> : null}
       {saved ? <Alert tone="success">{saved}</Alert> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
-          <button type="button" disabled={step === 0} onClick={() => setStep(step - 1)} className={secondaryButton}>Back</button>
-          <button type="button" disabled={step === STEPS.length - 1} onClick={() => setStep(step + 1)} className={secondaryButton}>Next</button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {step === STEPS.length - 1 || !readOnly ? (
+          <div className="flex gap-2">
+            {step === STEPS.length - 1 ? (
+              <button type="button" onClick={() => setStep(step - 1)} className={secondaryButton}>Back</button>
+            ) : (
+              <button type="button" onClick={() => save.mutate()} disabled={save.isPending} className={secondaryButton}>
+                {save.isPending ? 'Saving…' : isNew ? 'Save draft' : 'Save changes'}
+              </button>
+            )}
+          </div>
+        ) : null}
+        <div className="flex gap-2 sm:ml-auto sm:justify-end">
+          {step === STEPS.length - 1 ? (
+            !readOnly ? (
+              <Button onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? 'Saving…' : isNew ? 'Save draft' : 'Save changes'}</Button>
+            ) : (
+              <button type="button" disabled className={secondaryButton}>Next</button>
+            )
+          ) : (
+            <>
+              <button type="button" disabled={step === 0} onClick={() => setStep(step - 1)} className={secondaryButton}>Back</button>
+              <Button onClick={() => setStep(step + 1)}>Next</Button>
+            </>
+          )}
         </div>
-        {!readOnly ? <Button onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? 'Saving…' : isNew ? 'Save draft' : 'Save changes'}</Button> : null}
       </div>
 
       {base?.audit?.length ? (

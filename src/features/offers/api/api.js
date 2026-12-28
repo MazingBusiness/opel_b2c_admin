@@ -1,5 +1,5 @@
 import { apiClient } from '../../../shared/api/client'
-import { ADMIN_OFFERS_ENDPOINT, ADMIN_OFFERS_LOOKUP_ENDPOINT, ADMIN_OFFERS_PREVIEW_ENDPOINT } from './endpoints'
+import { ADMIN_OFFERS_ENDPOINT, ADMIN_OFFERS_LOOKUP_ENDPOINT, ADMIN_OFFERS_PREVIEW_ENDPOINT, ADMIN_OFFERS_REPORTS_ENDPOINT } from './endpoints'
 
 const one = (id) => `${ADMIN_OFFERS_ENDPOINT}/${encodeURIComponent(String(id))}`
 
@@ -71,4 +71,15 @@ export async function previewOffer(payload) {
 export async function lookupOfferTargets(params) {
   const { data } = await apiClient.get(ADMIN_OFFERS_LOOKUP_ENDPOINT, { params })
   return data
+}
+
+/** @param {{ from?: string, to?: string, type?: string, scope?: string }} params */
+export async function fetchOfferReports(params = {}) {
+  const query = {}
+  if (params.from) query.from = params.from
+  if (params.to) query.to = params.to
+  if (params.type) query.type = params.type
+  if (params.scope) query.scope = params.scope
+  const { data } = await apiClient.get(ADMIN_OFFERS_REPORTS_ENDPOINT, { params: query })
+  return data.data
 }

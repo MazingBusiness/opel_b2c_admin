@@ -10,10 +10,13 @@ const smallButton =
   'inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40'
 
 const SOURCE_LABEL = {
+  deal_of_the_day: 'All live Deal of the Day offers',
   live_offers: 'All live offers',
   offer_ids: 'Selected offers',
   category: 'Live offers in a category',
   wallet_coupons: 'Wallet coupons',
+  bulk_offers: 'All live bulk pricing offers',
+  combo_offers: 'All live combos',
 }
 
 /**

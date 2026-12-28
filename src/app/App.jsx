@@ -25,6 +25,7 @@ import { HomeLayoutPage } from '../features/home/pages/HomeLayoutPage'
 import { AdminsListPage } from '../features/admins/pages/AdminsListPage'
 import { OffersListPage } from '../features/offers/pages/OffersListPage'
 import { OfferEditorPage } from '../features/offers/pages/OfferEditorPage'
+import { OfferReportsPage } from '../features/offers/pages/OfferReportsPage'
 import { OffersPageBuilderPage } from '../features/offers-page/pages/OffersPageBuilderPage'
 import { CouponsPage } from '../features/coupons/pages/CouponsPage'
 import { CouponEditorPage } from '../features/coupons/pages/CouponEditorPage'
@@ -120,6 +121,7 @@ export function App() {
             </Route>
             <Route element={<RequireAccess module="offers" />}>
               <Route path="/offers" element={<OffersListPage />} />
+              <Route path="/offers/reports" element={<OfferReportsPage />} />
               <Route path="/offers/new" element={<OfferEditorPage />} />
               <Route path="/offers/:id" element={<OfferEditorPage />} />
               <Route path="/offers-page" element={<OffersPageBuilderPage />} />

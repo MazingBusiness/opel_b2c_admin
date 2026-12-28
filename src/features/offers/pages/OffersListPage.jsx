@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchOffers, offerAction } from '../api/api'
-import { ACTIONS_BY_STATUS, ACTION_LABELS, STATUSES, discountLabel, formatIst } from '../components/labels'
+import { ACTIONS_BY_STATUS, ACTION_LABELS, STATUSES, bxgyRuleLabel, comboRuleLabel, discountLabel, formatIst } from '../components/labels'
 import { OfferStatusBadge } from '../components/OfferStatusBadge'
 import { getErrorMessage } from '../../../shared/api/client'
 import { Alert } from '../../../shared/components/Alert'
@@ -76,7 +76,7 @@ export function OffersListPage() {
         </select>
         <select aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1) }} className={selectClass}>
           <option value="">All types</option>
-          {types.map((t) => <option key={t.value} value={t.value}>{t.label}{t.available ? '' : ' (coming later)'}</option>)}
+          {types.filter((t) => t.available).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
       </div>
 
@@ -108,7 +108,7 @@ export function OffersListPage() {
                 <tr key={o.id} className="hover:bg-brand/5">
                   <td className="px-4 py-3">
                     <Link to={`/offers/${o.id}`} className="font-medium text-ink hover:text-brand hover:underline">{o.name}</Link>
-                    <p className="text-xs text-ink-muted">{typeLabel(o.type)} · {discountLabel(o)} · {o.applies_to === 'all' ? 'All products' : 'Selected targets'}</p>
+                    <p className="text-xs text-ink-muted">{typeLabel(o.type)} · {o.type === 'bulk_pricing' && o.bulk_tiers?.length ? o.bulk_tiers.length + (o.bulk_tiers.length === 1 ? ' tier from ' : ' tiers from ') + o.bulk_tiers[0].min_quantity + '+ units' : o.type === 'buy_x_get_y' ? bxgyRuleLabel(o.bxgy_rule) : o.type === 'combo' ? comboRuleLabel(o.combo_rule) : discountLabel(o)} · {o.applies_to === 'all' ? 'All products' : 'Selected targets'}{o.stock_cap != null ? ` · ${o.claimed_qty ?? 0}/${o.stock_cap} claimed (${o.claimed_percent ?? 0}%)` : ''}</p>
                   </td>
                   <td className="px-4 py-3"><OfferStatusBadge status={o.status} /></td>
                   <td className="whitespace-nowrap px-4 py-3 text-ink-muted">{o.starts_at ? formatIst(o.starts_at) : 'On activation'}</td>

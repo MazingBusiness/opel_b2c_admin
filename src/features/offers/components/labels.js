@@ -69,6 +69,34 @@ export function istInputToApi(local) {
   return `${local.length === 16 ? `${local}:00` : local}+05:30`
 }
 
+export function bxgyRuleLabel(r) {
+  if (!r) return 'Buy X Get Y'
+  const what = r.get_discount_type === 'free'
+    ? 'free (₹1)'
+    : r.get_discount_type === 'percentage'
+      ? `${Number(r.get_discount_value)}% off`
+      : `₹${Number(r.get_discount_value)} off`
+  let target = ' of same X'
+  if (r.get_mode === 'specific') {
+    target = r.get_product_name ? ` ${r.get_product_name}` : ' selected product'
+  } else if (r.get_mode === 'pool') {
+    const inc = (r.get_targets ?? []).filter((t) => !t.excluded)
+    target = inc.length === 1 && inc[0].label?.name
+      ? ` ${inc[0].label.name}`
+      : ` from Y pool (${inc.length})`
+  }
+  const cap = r.max_applications ? ` (max ${r.max_applications}×)` : ''
+  return `Buy ${r.buy_qty} get ${r.get_qty}${target} ${what}${cap}`
+}
+
+export function comboRuleLabel(r) {
+  if (!r) return 'Combo'
+  const count = r.items?.length ?? 0
+  const price = r.combo_price !== '' && r.combo_price != null ? `₹${Number(r.combo_price)}` : '₹—'
+  const cap = r.max_applications ? ` (max ${r.max_applications}×)` : ''
+  return `${count} ${count === 1 ? 'item' : 'items'} for ${price}${cap}`
+}
+
 export function discountLabel(o) {
   const v = Number(o.discount_value)
   if (o.discount_type === 'percentage') return `${v}% off${o.discount_cap ? ` (max ₹${Number(o.discount_cap)})` : ''}`

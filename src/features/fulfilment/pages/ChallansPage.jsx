@@ -174,6 +174,9 @@ export function InvoiceLines({ data }) {
   const intra = Boolean(data.intra_state)
   const lines = data.lines ?? data.items
   const hasCoupon = lines.some((l) => Number(l.coupon_discount) > 0)
+  const hasCartOffer = lines.some((l) => Number(l.cart_offer_discount) > 0)
+  const hasBxgy = lines.some((l) => Number(l.bxgy_discount) > 0)
+  const hasCombo = lines.some((l) => Number(l.combo_discount) > 0)
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto">
@@ -185,6 +188,9 @@ export function InvoiceLines({ data }) {
               <th className={th}>Qty</th>
               <th className={th}>Price (incl. GST)</th>
               {hasCoupon ? <th className={th}>Coupon</th> : null}
+              {hasCartOffer ? <th className={th}>Cart offer</th> : null}
+              {hasBxgy ? <th className={th}>BXGY</th> : null}
+              {hasCombo ? <th className={th}>Combo</th> : null}
               <th className={th}>GST %</th>
               <th className={th}>Taxable</th>
               {intra ? <th className={th}>CGST</th> : null}
@@ -205,6 +211,21 @@ export function InvoiceLines({ data }) {
                 {hasCoupon ? (
                   <td className={td}>
                     {Number(l.coupon_discount) > 0 ? '−' + formatMoney(l.coupon_discount) : '—'}
+                  </td>
+                ) : null}
+                {hasCartOffer ? (
+                  <td className={td}>
+                    {Number(l.cart_offer_discount) > 0 ? '−' + formatMoney(l.cart_offer_discount) : '—'}
+                  </td>
+                ) : null}
+                {hasBxgy ? (
+                  <td className={td}>
+                    {Number(l.bxgy_discount) > 0 ? '−' + formatMoney(l.bxgy_discount) : '—'}
+                  </td>
+                ) : null}
+                {hasCombo ? (
+                  <td className={td}>
+                    {Number(l.combo_discount) > 0 ? '−' + formatMoney(l.combo_discount) : '—'}
                   </td>
                 ) : null}
                 <td className={td}>{Number(l.gst_rate)}%</td>

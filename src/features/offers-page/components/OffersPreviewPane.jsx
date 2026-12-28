@@ -48,6 +48,33 @@ function PreviewSection({ s, label }) {
           {s.tiles.map((t, i) => <li key={i} className="text-xs"><img src={t.image_url} alt={t.alt} className="aspect-square w-full rounded object-cover" loading="lazy" /><p className="mt-1 font-medium">{t.title}</p></li>)}
         </ul>
       ) : null}
+      {s.template === 'bulk_price_table' ? (
+        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+          {s.items.map((p) => (
+            <li key={p.id} className="rounded border border-border p-2 text-xs">
+              <p className="line-clamp-2 font-medium text-ink">{p.name}</p>
+              <table className="mt-1 w-full text-left">
+                <tbody>
+                  {(p.bulk_tiers ?? []).map((t) => (
+                    <tr key={t.min_quantity}><td>{t.min_quantity}+ units</td><td className="font-semibold">{money(t.unit_price)}</td><td className="text-success">{t.savings_percent > 0 ? '−' + t.savings_percent + '%' : ''}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {s.template === 'combos' ? (
+        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+          {(s.items ?? []).map((c) => (
+            <li key={c.offer_id} className="rounded border border-border p-2 text-xs">
+              <p className="font-medium text-ink">{c.name}</p>
+              <p className="mt-1 text-ink-muted">{(c.components ?? []).map((x) => `${x.qty}× ${x.name}`).join(' + ')}</p>
+              <p className="mt-1 font-semibold text-ink">{money(c.combo_price)} <span className="font-normal text-success">Save {money(c.savings)}</span></p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {s.template === 'terms' ? <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-ink">{s.items.map((t, i) => <li key={i}>{t}</li>)}</ul> : null}
     </section>
   )
