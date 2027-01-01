@@ -2,7 +2,7 @@ import { apiClient } from '../../../shared/api/client'
 import { ADMIN_HOME_ENDPOINT, ADMIN_HOME_LOOKUP_ENDPOINT } from './endpoints'
 
 /**
- * @typedef {{ image_url: string, link_url: string | null }} HeroSlide
+ * @typedef {{ image_url: string, link_url: string | null, alt?: string | null }} HeroSlide
  * @typedef {{
  *   eyebrow: string | null, title: string, subtitle: string | null, badge: string | null,
  *   cta_label: string | null, href: string, image_url: string, tone: string | null,

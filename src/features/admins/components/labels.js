@@ -5,6 +5,7 @@ export const MODULE_LABELS = {
   catalog: 'Catalog',
   homepage: 'Homepage',
   seo: 'SEO',
+  support: 'Support',
 }
 
 export const AUDIT_LABELS = {

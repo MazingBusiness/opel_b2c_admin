@@ -13,7 +13,7 @@ const inputClass =
 const smallButton =
   'inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40'
 
-export const EMPTY_SLIDE = { image_url: '', link_url: '' }
+export const EMPTY_SLIDE = { image_url: '', link_url: '', alt: '' }
 export const EMPTY_BANNER = {
   eyebrow: '', title: '', subtitle: '', badge: '', cta_label: '', href: '', image_url: '', tone: '',
 }
@@ -70,6 +70,7 @@ export function SectionEditor({ section, index, errors, groups, tones, onChange 
             <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
               <Field id={`${base}-slide${i}-img`} label={`Slide ${i + 1} image URL`} placeholder="https://…" value={slide.image_url} onChange={(v) => setSlide(i, { image_url: v })} error={err(`slides.${i}.image_url`)} />
               <Field id={`${base}-slide${i}-link`} label="Link (optional)" placeholder="/products?group=… or https://…" value={slide.link_url} onChange={(v) => setSlide(i, { link_url: v })} error={err(`slides.${i}.link_url`)} />
+              <Field id={`${base}-slide${i}-alt`} label="Alt text (offer)" placeholder="e.g. Flat 20% off on OPEL angle grinders" hint="The offer written on the banner. Read by screen readers and Google Images. Max 150 characters." value={slide.alt ?? ''} onChange={(v) => setSlide(i, { alt: v })} error={err(`slides.${i}.alt`)} className="sm:col-span-2" />
             </div>
             <button type="button" className={smallButton} disabled={slides.length <= 1} onClick={() => set({ slides: slides.filter((_, j) => j !== i) })} aria-label={`Remove slide ${i + 1}`}>
               <HiOutlineTrash className="h-4 w-4" aria-hidden />

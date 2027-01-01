@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 /** Admin sections a sub-admin can be given. Mirrors backend AdminModules::ALL. */
-export const ADMIN_MODULES = /** @type {const} */ (['orders', 'fulfilment', 'users', 'catalog', 'homepage', 'seo'])
+export const ADMIN_MODULES = /** @type {const} */ (['orders', 'fulfilment', 'users', 'catalog', 'homepage', 'seo', 'support'])
 
 /**
  * @typedef {typeof ADMIN_MODULES[number]} AdminModule

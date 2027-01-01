@@ -13,6 +13,8 @@ import { OrderDetailPage } from '../features/orders/pages/OrderDetailPage'
 import { ScrollToTop } from '../shared/components/ScrollToTop'
 import { SeoListPage } from '../features/seo/pages/SeoListPage'
 import { SeoEditPage } from '../features/seo/pages/SeoEditPage'
+import { SupportTicketsListPage } from '../features/support/pages/SupportTicketsListPage'
+import { SupportTicketDetailPage } from '../features/support/pages/SupportTicketDetailPage'
 import { CatalogListPage } from '../features/catalog/pages/CatalogListPage'
 import { CatalogDetailPage } from '../features/catalog/pages/CatalogDetailPage'
 import { SubOrdersListPage } from '../features/fulfilment/pages/SubOrdersListPage'
@@ -116,6 +118,10 @@ export function App() {
             <Route element={<RequireAccess module="seo" />}>
               <Route path="/seo" element={<SeoListPage />} />
               <Route path="/seo/:type/:key" element={<SeoEditPage />} />
+            </Route>
+            <Route element={<RequireAccess module="support" />}>
+              <Route path="/support" element={<SupportTicketsListPage />} />
+              <Route path="/support/:id" element={<SupportTicketDetailPage />} />
             </Route>
             <Route element={<RequireAccess superOnly />}>
               <Route path="/admins" element={<AdminsListPage />} />
